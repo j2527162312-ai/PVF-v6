@@ -11,7 +11,9 @@ import {
   ChevronDown,
   Check,
   Volume2,
-  VolumeX
+  VolumeX,
+  Maximize,
+  Minimize
 } from 'lucide-react';
 import { Album, MediaItem, GalleryResponse } from './types';
 
@@ -21,6 +23,7 @@ export default function App() {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   
   // Navigation & active state
   const [selectedAlbumId, setSelectedAlbumId] = useState<string>('all');
@@ -80,6 +83,94 @@ export default function App() {
     }, 180000);
 
     return () => clearInterval(syncInterval);
+  }, []);
+
+  // Toggle Fullscreen function
+  const triggerFullscreen = () => {
+    const docEl = document.documentElement;
+    if (!document.fullscreenElement && 
+        !(document as any).webkitFullscreenElement && 
+        !(document as any).mozFullScreenElement && 
+        !(document as any).msFullscreenElement) {
+      
+      const req = docEl.requestFullscreen || 
+                  (docEl as any).webkitRequestFullscreen || 
+                  (docEl as any).mozRequestFullScreen || 
+                  (docEl as any).msRequestFullscreen;
+                  
+      if (req) {
+        req.call(docEl)
+          .then(() => setIsFullscreen(true))
+          .catch((err) => console.log('Fullscreen failed:', err));
+      }
+    } else {
+      const exit = document.exitFullscreen || 
+                   (document as any).webkitExitFullscreen || 
+                   (document as any).mozCancelFullScreen || 
+                   (document as any).msExitFullscreen;
+                   
+      if (exit) {
+        exit.call(document)
+          .then(() => setIsFullscreen(false))
+          .catch((err) => console.log('Exit fullscreen failed:', err));
+      }
+    }
+  };
+
+  // Immediate full-screen trigger on user touch/tap to comply with browser gesture mandates
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(
+        !!(document.fullscreenElement || 
+           (document as any).webkitFullscreenElement || 
+           (document as any).mozFullScreenElement || 
+           (document as any).msFullscreenElement)
+      );
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    document.addEventListener('mozfullscreenchange', handleFullscreenChange);
+    document.addEventListener('MSFullscreenChange', handleFullscreenChange);
+
+    const tryFullscreenImmediate = () => {
+      const docEl = document.documentElement;
+      const req = docEl.requestFullscreen || 
+                  (docEl as any).webkitRequestFullscreen || 
+                  (docEl as any).mozRequestFullScreen || 
+                  (docEl as any).msRequestFullscreen;
+      if (req && !document.fullscreenElement) {
+        req.call(docEl)
+          .then(() => {
+            console.log('Immediate gesture fullscreen enabled!');
+            cleanupGestureListeners();
+          })
+          .catch(err => {
+            console.log('User interaction pending for fullscreen:', err);
+          });
+      }
+    };
+
+    const cleanupGestureListeners = () => {
+      document.removeEventListener('click', tryFullscreenImmediate);
+      document.removeEventListener('touchstart', tryFullscreenImmediate);
+      document.removeEventListener('touchend', tryFullscreenImmediate);
+    };
+
+    document.addEventListener('click', tryFullscreenImmediate);
+    document.addEventListener('touchstart', tryFullscreenImmediate);
+    document.addEventListener('touchend', tryFullscreenImmediate);
+
+    // Prompt right away on mount in case environment lets it pass
+    tryFullscreenImmediate();
+
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('mozfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('MSFullscreenChange', handleFullscreenChange);
+      cleanupGestureListeners();
+    };
   }, []);
 
   // Format Sync Age info
@@ -377,6 +468,18 @@ export default function App() {
                     )}
                   </button>
                 )}
+
+                <button
+                  onClick={triggerFullscreen}
+                  className="bg-black/35 backdrop-blur-md hover:bg-black/55 active:scale-95 border border-white/[0.08] p-2.5 rounded-full shadow-xl transition pointer-events-auto cursor-pointer flex items-center justify-center"
+                  title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+                >
+                  {isFullscreen ? (
+                    <Minimize className="w-4 h-4 text-emerald-400" />
+                  ) : (
+                    <Maximize className="w-4 h-4 text-white/70 hover:text-white" />
+                  )}
+                </button>
 
                 <button
                   onClick={() => toggleFavorite(activeItem.id)}
