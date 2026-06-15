@@ -1,0 +1,6 @@
+{
+  "name": "Drive Media Gallery",
+  "description": "A synced media gallery of photos and videos categorized by Google Drive folders as albums.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
